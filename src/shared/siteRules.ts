@@ -113,3 +113,60 @@ export function parseSiteListImport(input: string): SiteRule[] {
       });
     });
 }
+
+/**
+ * Merges an edited site list into the saved rules. A saved rule keeps its id and cleanup
+ * settings when a line has the same home URL, or failing that the same name. Each saved
+ * rule is claimed by at most one line, URL matches first, and the result never repeats an id,
+ * which also splits rules that earlier versions saved under a shared id.
+ */
+export function mergeSiteRules(parsedRules: SiteRule[], previousRules: SiteRule[]): SiteRule[] {
+  const seenUrls = new Set<string>();
+  const kept = parsedRules.filter((rule) => {
+    const key = normalizeComparableUrl(rule.homeUrl);
+    if (seenUrls.has(key)) return false;
+    seenUrls.add(key);
+    return true;
+  });
+
+  const claimed = new Set<SiteRule>();
+  const matches = new Map<SiteRule, SiteRule>();
+  const claimFirst = (rule: SiteRule, isMatch: (previous: SiteRule) => boolean) => {
+    if (matches.has(rule)) return;
+    const previous = previousRules.find((candidate) => !claimed.has(candidate) && isMatch(candidate));
+    if (!previous) return;
+    claimed.add(previous);
+    matches.set(rule, previous);
+  };
+
+  for (const rule of kept) {
+    const url = normalizeComparableUrl(rule.homeUrl);
+    claimFirst(rule, (previous) => normalizeComparableUrl(previous.homeUrl) === url);
+  }
+  for (const rule of kept) {
+    const name = rule.name.trim().toLowerCase();
+    claimFirst(rule, (previous) => previous.name.trim().toLowerCase() === name);
+  }
+
+  const reservedIds = new Set([...matches.values()].map((previous) => previous.id));
+  const assignedIds = new Set<string>();
+  const uniqueId = (id: string, reserved: boolean) => {
+    const next = assignedIds.has(id) || (!reserved && reservedIds.has(id)) ? newId("site") : id;
+    assignedIds.add(next);
+    return next;
+  };
+  return kept.map((rule) => {
+    const previous = matches.get(rule);
+    if (!previous) return { ...rule, id: uniqueId(rule.id, false) };
+    return {
+      ...rule,
+      id: uniqueId(previous.id, true),
+      quickAccess: previous.quickAccess,
+      cleanupEnabled: previous.cleanupEnabled,
+      cleanupOnTabClose: previous.cleanupOnTabClose,
+      confirmBeforeCleanup: previous.confirmBeforeCleanup,
+      createdAt: previous.createdAt,
+      updatedAt: Date.now()
+    };
+  });
+}

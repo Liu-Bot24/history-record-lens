@@ -5,10 +5,10 @@ import { cleanupTimeRangeLabel, cleanupTimeRangeOptions } from "../shared/cleanu
 import { getFaviconUrl, sendToBackground } from "../shared/client";
 import { historyEntryWord, rangeLabelKey } from "../shared/i18n";
 import type { Translator, UiLanguage } from "../shared/i18n";
-import { createPattern, createSiteRule, parseSiteListImport } from "../shared/siteRules";
+import { createPattern, createSiteRule, mergeSiteRules, parseSiteListImport } from "../shared/siteRules";
 import { DEFAULT_SETTINGS } from "../shared/types";
 import type { AppSettings, CleanupTimeRange, SiteRule } from "../shared/types";
-import { labelFromUrl, normalizeComparableUrl } from "../shared/url";
+import { labelFromUrl } from "../shared/url";
 
 interface HomePanelProps {
   language: UiLanguage;
@@ -53,7 +53,7 @@ export function HomePanel({ language, t, rules, setRules, settings, setSettings,
   }
 
   async function saveTextList(text = listText) {
-    const parsedRules = mergeParsedRules(parseSiteListImport(text), rules);
+    const parsedRules = mergeSiteRules(parseSiteListImport(text), rules);
     await persist(parsedRules, t("cleanup.listSaved", { count: parsedRules.length }));
   }
 
@@ -70,7 +70,7 @@ export function HomePanel({ language, t, rules, setRules, settings, setSettings,
         cleanupEnabled: true,
         cleanupOnTabClose: false
       });
-      const nextRules = mergeParsedRules([rule, ...rules], rules);
+      const nextRules = mergeSiteRules([rule, ...rules], rules);
       await persist(nextRules, t("cleanup.currentSiteAdded"));
     } catch (error) {
       showFailure(error);
@@ -389,30 +389,4 @@ function rulesToListText(rules: SiteRule[]): string {
   return rules
     .map((rule) => [rule.name, rule.homeUrl, ...rule.patterns.map((pattern) => pattern.value)].filter(Boolean).join(", "))
     .join("\n");
-}
-
-function mergeParsedRules(parsedRules: SiteRule[], previousRules: SiteRule[]): SiteRule[] {
-  const previousByUrl = new Map(previousRules.map((rule) => [normalizeComparableUrl(rule.homeUrl), rule]));
-  const previousByName = new Map(previousRules.map((rule) => [rule.name.trim().toLowerCase(), rule]));
-  const seen = new Set<string>();
-
-  return parsedRules.flatMap((rule) => {
-    const key = normalizeComparableUrl(rule.homeUrl);
-    if (seen.has(key)) return [];
-    seen.add(key);
-
-    const previous = previousByUrl.get(normalizeComparableUrl(rule.homeUrl)) ?? previousByName.get(rule.name.trim().toLowerCase());
-    if (!previous) return rule;
-
-    return {
-      ...rule,
-      id: previous.id,
-      quickAccess: previous.quickAccess,
-      cleanupEnabled: previous.cleanupEnabled,
-      cleanupOnTabClose: previous.cleanupOnTabClose,
-      confirmBeforeCleanup: previous.confirmBeforeCleanup,
-      createdAt: previous.createdAt,
-      updatedAt: Date.now()
-    };
-  });
 }
