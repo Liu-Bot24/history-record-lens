@@ -1,13 +1,13 @@
 import { Check, ChevronDown, ChevronUp, Edit3, Eraser, ListPlus, ShieldCheck, Star, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { cleanupTimeRangeLabel, cleanupTimeRangeOptions } from "../shared/cleanupTimeRange";
 import { getFaviconUrl, sendToBackground } from "../shared/client";
 import { historyEntryWord, rangeLabelKey } from "../shared/i18n";
 import type { Translator, UiLanguage } from "../shared/i18n";
 import { createPattern, createSiteRule, parseSiteListImport } from "../shared/siteRules";
 import { DEFAULT_SETTINGS } from "../shared/types";
-import type { AppSettings, CleanupLogEntry, CleanupTimeRange, SiteRule } from "../shared/types";
+import type { AppSettings, CleanupTimeRange, SiteRule } from "../shared/types";
 import { labelFromUrl, normalizeComparableUrl } from "../shared/url";
 
 interface HomePanelProps {
@@ -15,16 +15,13 @@ interface HomePanelProps {
   t: Translator;
   rules: SiteRule[];
   setRules: (rules: SiteRule[]) => void;
-  logs: CleanupLogEntry[];
-  setLogs: (logs: CleanupLogEntry[]) => void;
   settings: AppSettings;
   setSettings: (settings: AppSettings) => void;
   setStatus: (status: string) => void;
 }
 
-export function HomePanel({ language, t, rules, setRules, logs, setLogs, settings, setSettings, setStatus }: HomePanelProps) {
+export function HomePanel({ language, t, rules, setRules, settings, setSettings, setStatus }: HomePanelProps) {
   const [listText, setListText] = useState("");
-  const [editingList, setEditingList] = useState(false);
   const [busyRuleId, setBusyRuleId] = useState<string | null>(null);
   const [openSections, setOpenSections] = useState({
     quick: true,
@@ -37,10 +34,6 @@ export function HomePanel({ language, t, rules, setRules, logs, setLogs, setting
   const cleanupRules = useMemo(() => rules.filter((rule) => rule.enabled && rule.cleanupEnabled), [rules]);
   const cleanupTimeRange = settings.cleanupTimeRange ?? DEFAULT_SETTINGS.cleanupTimeRange;
   const autoCleanupEnabled = cleanupRules.length > 0 && cleanupRules.every((rule) => rule.cleanupOnTabClose);
-
-  useEffect(() => {
-    if (!editingList) setListText(rulesToListText(rules));
-  }, [rules, editingList]);
 
   function showFailure(error: unknown) {
     const message = error instanceof Error ? error.message : String(error);
@@ -62,8 +55,6 @@ export function HomePanel({ language, t, rules, setRules, logs, setLogs, setting
   async function saveTextList(text = listText) {
     const parsedRules = mergeParsedRules(parseSiteListImport(text), rules);
     await persist(parsedRules, t("cleanup.listSaved", { count: parsedRules.length }));
-    setListText(rulesToListText(parsedRules));
-    setEditingList(false);
   }
 
   async function addCurrentSite() {
@@ -123,7 +114,6 @@ export function HomePanel({ language, t, rules, setRules, logs, setLogs, setting
     try {
       const result = await sendToBackground({ type: "CLEAN_SITE_RULE", ruleId: rule.id });
       setStatus(t("history.deleted", { count: result.deletedCount, entry: historyEntryWord(language, result.deletedCount) }));
-      setLogs(await sendToBackground({ type: "GET_CLEANUP_LOG" }));
     } catch (error) {
       showFailure(error);
     } finally {
@@ -148,7 +138,6 @@ export function HomePanel({ language, t, rules, setRules, logs, setLogs, setting
         deletedCount,
         entry: historyEntryWord(language, deletedCount)
       }));
-      setLogs(await sendToBackground({ type: "GET_CLEANUP_LOG" }));
     } catch (error) {
       showFailure(error);
     } finally {
@@ -226,7 +215,6 @@ export function HomePanel({ language, t, rules, setRules, logs, setLogs, setting
                 return;
               }
               setListText(rulesToListText(rules));
-              setEditingList(true);
               setListMode("edit");
             }}
             type="button"
@@ -241,11 +229,7 @@ export function HomePanel({ language, t, rules, setRules, logs, setLogs, setting
             <textarea
               autoFocus
               value={listText}
-              onFocus={() => setEditingList(true)}
-              onChange={(event) => {
-                setEditingList(true);
-                setListText(event.target.value);
-              }}
+              onChange={(event) => setListText(event.target.value)}
               placeholder="YouTube, https://www.youtube.com, youtube.com, youtu.be"
             />
           </div>
@@ -368,7 +352,6 @@ function FoldSection({
   open,
   onToggle,
   action,
-  right,
   t,
   children
 }: {
@@ -378,7 +361,6 @@ function FoldSection({
   open: boolean;
   onToggle: () => void;
   action?: ReactNode;
-  right?: ReactNode;
   t: Translator;
   children: ReactNode;
 }) {
@@ -387,7 +369,6 @@ function FoldSection({
       <div className="fold-title">
         <span>{title}</span>
         {action}
-        {right ? <div className="fold-right">{right}</div> : null}
         {meta ? <small>{meta}</small> : null}
         <button className="fold-toggle" onClick={onToggle} type="button" title={open ? t("common.collapse") : t("common.expand")}>
           {open ? <ChevronUp size={17} /> : <ChevronDown size={17} />}

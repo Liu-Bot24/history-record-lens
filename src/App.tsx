@@ -7,7 +7,7 @@ import { sendToBackground } from "./shared/client";
 import { createTranslator } from "./shared/i18n";
 import type { UiLanguage } from "./shared/localPreferences";
 import { loadLanguagePreference, saveLanguagePreference } from "./shared/localPreferences";
-import type { AppSettings, CleanupLogEntry, SiteRule } from "./shared/types";
+import type { AppSettings, SiteRule } from "./shared/types";
 import { DEFAULT_SETTINGS } from "./shared/types";
 
 type AppTab = "ai" | "cleanup";
@@ -22,20 +22,17 @@ export default function App() {
   const [language, setLanguage] = useState<UiLanguage>(() => loadLanguagePreference());
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
   const [rules, setRules] = useState<SiteRule[]>([]);
-  const [logs, setLogs] = useState<CleanupLogEntry[]>([]);
   const [status, setStatus] = useState("");
   const t = useMemo(() => createTranslator(language), [language]);
 
   useEffect(() => {
     Promise.all([
       sendToBackground({ type: "GET_SETTINGS" }),
-      sendToBackground({ type: "GET_SITE_RULES" }),
-      sendToBackground({ type: "GET_CLEANUP_LOG" })
+      sendToBackground({ type: "GET_SITE_RULES" })
     ])
-      .then(([nextSettings, nextRules, nextLogs]) => {
+      .then(([nextSettings, nextRules]) => {
         setSettings(nextSettings);
         setRules(nextRules);
-        setLogs(nextLogs);
       })
       .catch((error: Error) => setStatus(error.message));
   }, []);
@@ -108,8 +105,6 @@ export default function App() {
             t={t}
             rules={rules}
             setRules={setRules}
-            logs={logs}
-            setLogs={setLogs}
             settings={settings}
             setSettings={setSettings}
             setStatus={setStatus}
