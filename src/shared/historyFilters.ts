@@ -14,7 +14,7 @@ export function historyItemToRecord(item: chrome.history.HistoryItem): HistoryRe
   if (!item.url) return null;
   const { host, path } = hostAndPath(item.url);
   return {
-    id: stableHistoryId(item.url),
+    id: item.id ? `h_${item.id}` : stableHistoryId(item.url),
     title: item.title ?? "",
     url: item.url,
     host,
