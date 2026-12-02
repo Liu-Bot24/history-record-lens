@@ -6,7 +6,8 @@ import {
   hostAndPath,
   matchesNormalizedHost,
   labelFromUrl,
-  normalizeComparableUrl
+  normalizeComparableUrl,
+  normalizeHost
 } from "./url";
 
 export function newId(prefix: string): string {
@@ -48,9 +49,10 @@ export function createSiteRule(input: Partial<SiteRule> & { homeUrl: string; nam
 }
 
 export function compileRuleMatcher(rule: Pick<SiteRule, "enabled" | "patterns">) {
-  const patterns = rule.enabled ? rule.patterns.map(({ kind, value }) => ({
-    kind, value: normalizePatternValue(kind, value).toLowerCase()
-  })).filter(pattern => pattern.value) : [];
+  const patterns = rule.enabled ? rule.patterns.map(({ kind, value }) => {
+    const normalized = normalizePatternValue(kind, value).toLowerCase();
+    return { kind, value: kind === "domain" ? extractHost(normalized) : normalized };
+  }).filter(pattern => pattern.value) : [];
 
   return (url: string, title = ""): boolean => {
     let host: string | undefined;
@@ -59,7 +61,7 @@ export function compileRuleMatcher(rule: Pick<SiteRule, "enabled" | "patterns">)
     return patterns.some(({ kind, value }) => {
       switch (kind) {
         case "domain":
-          return matchesNormalizedHost(host ??= hostAndPath(url).host, value);
+          return matchesNormalizedHost(host ??= normalizeHost(hostAndPath(url).host), value);
         case "keyword":
           return (text ??= `${title} ${url}`.toLowerCase()).includes(value);
         case "urlPrefix":

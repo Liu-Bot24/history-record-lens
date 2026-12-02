@@ -40,7 +40,7 @@ export function compileHistoryFilter(filter: HistoryFilter) {
     if (filter.endTime !== undefined && time > filter.endTime) return false;
     const url = item.url ?? "";
     if (text && !`${item.title ?? ""} ${url}`.toLowerCase().includes(text)) return false;
-    if (domain && !matchesNormalizedHost(item.host === undefined ? hostAndPath(url).host : normalizeHost(item.host), domainHost)) return false;
+    if (domain && !matchesNormalizedHost(normalizeHost(item.host ?? hostAndPath(url).host), domainHost)) return false;
     return !urlNeedle || cleanUrlPattern(url).toLowerCase().includes(comparableNeedle);
   };
 }
