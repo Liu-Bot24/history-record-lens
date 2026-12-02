@@ -258,14 +258,18 @@ export function formatCount(language: UiLanguage, kind: "historyRecord", count: 
   return String(count);
 }
 
-export function formatHistoryTime(language: UiLanguage, time: number): string {
-  if (!time) return createTranslator(language)("history.unknownTime");
-  return new Intl.DateTimeFormat(language === "zh" ? "zh-CN" : "en-US", {
+export function createHistoryTimeFormatter(language: UiLanguage) {
+  const formatter = new Intl.DateTimeFormat(language === "zh" ? "zh-CN" : "en-US", {
     month: "short",
     day: "2-digit",
     hour: "2-digit",
     minute: "2-digit"
-  }).format(time);
+  });
+  return (time: number) => time ? formatter.format(time) : translations[language]["history.unknownTime"];
+}
+
+export function formatHistoryTime(language: UiLanguage, time: number): string {
+  return createHistoryTimeFormatter(language)(time);
 }
 
 export function historyEntryWord(language: UiLanguage, count: number): string {

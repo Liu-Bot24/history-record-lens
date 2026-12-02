@@ -158,6 +158,7 @@ export function AiPanel({ language, t, settings, setSettings, setStatus }: AiPan
     }),
     [exactText, timeRange]
   );
+  const initialFilter = useRef(exactFilter);
   const sortedRecords = useMemo(() => {
     if (sortByConfidence) return records;
     return [...records].sort((a, b) => b.lastVisitTime - a.lastVisitTime);
@@ -166,7 +167,7 @@ export function AiPanel({ language, t, settings, setSettings, setStatus }: AiPan
   const historyTitleLayout = useHistoryTitleLayout(selectedUrls.length, sortedRecords.length);
 
   useEffect(() => {
-    setSelected((previous) => pruneHistorySelection(sortedRecords, previous));
+    setSelected((previous) => previous.size ? pruneHistorySelection(sortedRecords, previous) : previous);
   }, [sortedRecords]);
 
   useEffect(() => {
@@ -185,7 +186,7 @@ export function AiPanel({ language, t, settings, setSettings, setStatus }: AiPan
         .finally(() => {
           if (!cancelled) setLoading(false);
         });
-    }, 250);
+    }, exactFilter === initialFilter.current ? 0 : 250);
 
     return () => {
       cancelled = true;

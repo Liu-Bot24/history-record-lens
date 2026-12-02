@@ -1,7 +1,7 @@
 import { ExternalLink, RotateCcw, Search, Trash2 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { memo, useMemo, useState } from "react";
 import { sendToBackground } from "../shared/client";
-import { formatHistoryTime, historyEntryWord } from "../shared/i18n";
+import { createHistoryTimeFormatter, historyEntryWord } from "../shared/i18n";
 import type { Translator, UiLanguage } from "../shared/i18n";
 import {
   pruneHistorySelection,
@@ -236,7 +236,7 @@ export function FilterGrid({
   );
 }
 
-export function HistoryList({
+export const HistoryList = memo(function HistoryList({
   records,
   selected,
   setSelected,
@@ -261,6 +261,7 @@ export function HistoryList({
 
   if (!records.length) return <div className="empty-state">{t("history.noRecords")}</div>;
 
+  const formatTime = createHistoryTimeFormatter(language);
   return (
     <div className="history-list">
       {records.map((record) => {
@@ -285,7 +286,7 @@ export function HistoryList({
               <h3>{record.title || record.url}</h3>
               <p>{record.url}</p>
               <div className="meta-line">
-                <span>{formatHistoryTime(language, record.lastVisitTime)}</span>
+                <span>{formatTime(record.lastVisitTime)}</span>
                 <span>{t("history.visitCount", { count: record.visitCount, unit: record.visitCount === 1 ? "visit" : "visits" })}</span>
                 <span>{t("history.typedCount", { count: record.typedCount, unit: record.typedCount === 1 ? "typed visit" : "typed visits" })}</span>
               </div>
@@ -295,4 +296,4 @@ export function HistoryList({
       })}
     </div>
   );
-}
+});
