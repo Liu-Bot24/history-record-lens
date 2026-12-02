@@ -147,7 +147,7 @@ export function HistoryBulkActions({
         <ExternalLink size={14} />
         {t("history.openSelected")}
       </button>
-      <button onClick={() => void onDeleteSelected()} disabled={loading} type="button">
+      <button onClick={() => void onDeleteSelected()} disabled={loading} title={t("history.deleteSelectedHint")} type="button">
         <Trash2 size={14} />
         {t("history.deleteSelected")}
       </button>

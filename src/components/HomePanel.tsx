@@ -338,6 +338,7 @@ export function HomePanel({ language, t, rules, setRules, settings, setSettings,
               </label>
             </div>
           ) : null}
+          {cleanupTimeRange.mode !== "all" ? <p className="time-range-note">{t("cleanup.rangeWholeUrlNote")}</p> : null}
         </div>
       </FoldSection>
 

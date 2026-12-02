@@ -1,4 +1,4 @@
-import { Brain, Check, ChevronDown, ChevronUp, Eye, EyeOff, Plus, Search, TestTube2 } from "lucide-react";
+import { Brain, Check, ChevronDown, ChevronUp, Eye, EyeOff, Plus, Search, TestTube2, Trash2 } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { cleanupTimeRangeToFilter } from "../shared/cleanupTimeRange";
 import { ensureApiHostPermission, reorderDefaultProvider, sendToBackground } from "../shared/client";
@@ -128,6 +128,7 @@ export function AiPanel({ language, t, settings, setSettings, setStatus }: AiPan
   const [modelOpen, setModelOpen] = useState(false);
   const [showKey, setShowKey] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const [modelFeedback, setModelFeedback] = useState<{ tone: "success" | "error" | "neutral"; text: string } | null>(null);
 
   useEffect(() => {
@@ -269,6 +270,7 @@ export function AiPanel({ language, t, settings, setSettings, setStatus }: AiPan
   }
 
   async function selectProvider(provider: AiProvider) {
+    setPendingDeleteId(null);
     setEditingProviderId(provider.id);
     setIsCreatingProvider(false);
     setProviderDraft(provider);
@@ -284,7 +286,45 @@ export function AiPanel({ language, t, settings, setSettings, setStatus }: AiPan
     }
   }
 
+  async function deleteProvider() {
+    const providerId = editingProviderId;
+    if (providerId === "draft") return;
+    if (pendingDeleteId !== providerId) {
+      setPendingDeleteId(providerId);
+      return;
+    }
+    setPendingDeleteId(null);
+    const nextProviders = settings.aiProviders.filter((provider) => provider.id !== providerId);
+    const nextDefault = nextProviders[0];
+    const nextSettings = reorderDefaultProvider(
+      { ...settings, aiProviders: nextProviders, defaultProviderId: nextDefault?.id },
+      nextDefault?.id ?? ""
+    );
+    setSettings(nextSettings);
+    setEditingProviderId(nextDefault?.id ?? "draft");
+    setIsCreatingProvider(false);
+    setProviderDraft(nextDefault ?? createDefaultProviderDraft(t));
+    setShowKey(false);
+    try {
+      await sendToBackground({ type: "SAVE_SETTINGS", settings: nextSettings });
+      setModelFeedback({ tone: "success", text: t("ai.modelDeleted") });
+    } catch (error) {
+      setModelFeedback({ tone: "error", text: error instanceof Error ? error.message : String(error) });
+    }
+  }
+
+  async function updateIncludeQueryStrings(includeQueryStringsInAi: boolean) {
+    const nextSettings = { ...settings, includeQueryStringsInAi };
+    setSettings(nextSettings);
+    try {
+      await sendToBackground({ type: "SAVE_SETTINGS", settings: nextSettings });
+    } catch (error) {
+      setModelFeedback({ tone: "error", text: error instanceof Error ? error.message : String(error) });
+    }
+  }
+
   function addProviderDraft() {
+    setPendingDeleteId(null);
     setEditingProviderId("draft");
     setIsCreatingProvider(true);
     setProviderDraft(createDefaultProviderDraft(t));
@@ -438,6 +478,14 @@ export function AiPanel({ language, t, settings, setSettings, setStatus }: AiPan
                 onChange={(event) => patchProviderDraft({ model: event.target.value })}
                 placeholder={t("ai.modelNamePlaceholder")}
               />
+              <label className="model-query-toggle">
+                <input
+                  checked={settings.includeQueryStringsInAi}
+                  onChange={(event) => void updateIncludeQueryStrings(event.target.checked)}
+                  type="checkbox"
+                />
+                <span>{t("ai.sendQueryStrings")}</span>
+              </label>
               <div className="model-config-actions">
                 <button className="primary" onClick={() => saveProvider()} type="button">
                   <Check size={14} />
@@ -447,6 +495,17 @@ export function AiPanel({ language, t, settings, setSettings, setStatus }: AiPan
                   <TestTube2 size={14} />
                   {t("common.test")}
                 </button>
+                {editingProviderId !== "draft" ? (
+                  <button
+                    className={pendingDeleteId === editingProviderId ? "is-confirming" : undefined}
+                    onClick={() => void deleteProvider()}
+                    title={t("ai.deleteModel")}
+                    type="button"
+                  >
+                    <Trash2 size={14} />
+                    {pendingDeleteId === editingProviderId ? t("ai.confirmDeleteModel") : null}
+                  </button>
+                ) : null}
                 {modelFeedback ? (
                   <span className={`connection-indicator is-${modelFeedback.tone}`}>
                     <span />
