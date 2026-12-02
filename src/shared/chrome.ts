@@ -1,6 +1,7 @@
 import type { HistoryFilter, HistoryRecord, SiteRule } from "./types";
 import { buildDeletePreview, compileHistoryFilter, historyItemToRecord } from "./historyFilters";
 
+import { emptyTimeRange } from "./cleanupTimeRange";
 import { compileRuleMatcher } from "./siteRules";
 
 const DEFAULT_HISTORY_LIMIT = 100_000;
@@ -24,6 +25,7 @@ type ItemWithUrl = chrome.history.HistoryItem & { url: string };
 
 async function matchingItems(filter: HistoryFilter, rule?: SiteRule): Promise<ItemWithUrl[]> {
   assertChromeHistory();
+  if (emptyTimeRange(filter)) return [];
   const items = await chrome.history.search(buildHistorySearchQuery(filter));
   const latest = new Map<string, ItemWithUrl>();
   for (const item of items) {

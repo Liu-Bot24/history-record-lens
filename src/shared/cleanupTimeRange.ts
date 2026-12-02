@@ -16,12 +16,23 @@ export function cleanupTimeRangeToFilter(range: CleanupTimeRange, now = Date.now
   if (range.mode === "week") return { startTime: now - 7 * 24 * 60 * 60 * 1000 };
   if (range.mode !== "custom") return {};
 
-  const startTime = range.startDate ? new Date(`${range.startDate}T00:00:00`).getTime() : undefined;
-  const endTime = range.endDate ? new Date(`${range.endDate}T23:59:59.999`).getTime() : undefined;
-  return {
-    startTime: Number.isFinite(startTime) ? startTime : undefined,
-    endTime: Number.isFinite(endTime) ? endTime : undefined
-  };
+  const startTime = range.startDate ? dateBoundary(range.startDate, "00:00:00") : undefined;
+  const endTime = range.endDate ? dateBoundary(range.endDate, "23:59:59.999") : undefined;
+  // An incomplete or impossible date is an empty interval while the user is typing.
+  if (Number.isNaN(startTime) || Number.isNaN(endTime)) return { startTime: 1, endTime: 0 };
+  return { startTime, endTime };
+}
+
+function dateBoundary(value: string, time: string): number {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return NaN;
+  const date = new Date(`${value}T${time}`);
+  const [year, month, day] = value.split("-").map(Number);
+  return date.getFullYear() === year && date.getMonth() + 1 === month && date.getDate() === day
+    ? date.getTime() : NaN;
+}
+
+export function emptyTimeRange(filter: HistoryFilter): boolean {
+  return filter.startTime !== undefined && filter.endTime !== undefined && filter.startTime > filter.endTime;
 }
 
 export function cleanupTimeRangeLabel(range: CleanupTimeRange, language: UiLanguage = "en"): string {

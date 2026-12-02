@@ -42,6 +42,11 @@ export function HomePanel({ language, t, rules, setRules, logs, setLogs, setting
     if (!editingList) setListText(rulesToListText(rules));
   }, [rules, editingList]);
 
+  function showFailure(error: unknown) {
+    const message = error instanceof Error ? error.message : String(error);
+    setStatus(message === "Invalid cleanup date range." ? t("cleanup.invalidRange") : message);
+  }
+
   async function persist(nextRules: SiteRule[], message?: string) {
     setRules(nextRules);
     await sendToBackground({ type: "SAVE_SITE_RULES", rules: nextRules });
@@ -77,7 +82,7 @@ export function HomePanel({ language, t, rules, setRules, logs, setLogs, setting
       const nextRules = mergeParsedRules([rule, ...rules], rules);
       await persist(nextRules, t("cleanup.currentSiteAdded"));
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : String(error));
+      showFailure(error);
     }
   }
 
@@ -120,7 +125,7 @@ export function HomePanel({ language, t, rules, setRules, logs, setLogs, setting
       setStatus(t("history.deleted", { count: result.deletedCount, entry: historyEntryWord(language, result.deletedCount) }));
       setLogs(await sendToBackground({ type: "GET_CLEANUP_LOG" }));
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : String(error));
+      showFailure(error);
     } finally {
       setBusyRuleId(null);
     }
@@ -145,7 +150,7 @@ export function HomePanel({ language, t, rules, setRules, logs, setLogs, setting
       }));
       setLogs(await sendToBackground({ type: "GET_CLEANUP_LOG" }));
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : String(error));
+      showFailure(error);
     } finally {
       setBusyRuleId(null);
     }
