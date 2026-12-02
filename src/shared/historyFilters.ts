@@ -1,5 +1,5 @@
 import type { DeletePreview, HistoryFilter, HistoryRecord } from "./types";
-import { cleanUrlPattern, hostAndPath, hostMatchesPattern } from "./url";
+import { cleanUrlPattern, extractHost, hostAndPath, matchesNormalizedHost, normalizeHost } from "./url";
 
 export function stableHistoryId(url: string): string {
   let hash = 2166136261;
@@ -25,28 +25,32 @@ export function historyItemToRecord(item: chrome.history.HistoryItem): HistoryRe
   };
 }
 
-export function recordMatchesFilter(record: HistoryRecord, filter: HistoryFilter): boolean {
+type SearchableItem = Pick<chrome.history.HistoryItem, "title" | "url" | "lastVisitTime"> & { host?: string };
+
+export function compileHistoryFilter(filter: HistoryFilter) {
   const text = filter.text?.trim().toLowerCase();
-  if (text && !`${record.title} ${record.url}`.toLowerCase().includes(text)) return false;
-
   const domain = filter.domain?.trim();
-  if (domain && !hostMatchesPattern(record.host, domain)) return false;
-
+  const domainHost = domain ? extractHost(domain) : "";
   const urlNeedle = filter.url?.trim();
-  if (urlNeedle) {
-    const cleanedNeedle = cleanUrlPattern(urlNeedle).toLowerCase();
-    const cleanedUrl = cleanUrlPattern(record.url).toLowerCase();
-    if (!cleanedUrl.includes(cleanedNeedle)) return false;
-  }
+  const comparableNeedle = urlNeedle ? cleanUrlPattern(urlNeedle).toLowerCase() : "";
 
-  if (filter.startTime && record.lastVisitTime < filter.startTime) return false;
-  if (filter.endTime && record.lastVisitTime > filter.endTime) return false;
+  return (item: SearchableItem): boolean => {
+    const time = item.lastVisitTime ?? 0;
+    if (filter.startTime !== undefined && time < filter.startTime) return false;
+    if (filter.endTime !== undefined && time > filter.endTime) return false;
+    const url = item.url ?? "";
+    if (text && !`${item.title ?? ""} ${url}`.toLowerCase().includes(text)) return false;
+    if (domain && !matchesNormalizedHost(item.host === undefined ? hostAndPath(url).host : normalizeHost(item.host), domainHost)) return false;
+    return !urlNeedle || cleanUrlPattern(url).toLowerCase().includes(comparableNeedle);
+  };
+}
 
-  return true;
+export function recordMatchesFilter(record: HistoryRecord, filter: HistoryFilter): boolean {
+  return compileHistoryFilter(filter)(record);
 }
 
 export function filterRecords(records: HistoryRecord[], filter: HistoryFilter): HistoryRecord[] {
-  return records.filter((record) => recordMatchesFilter(record, filter));
+  return records.filter(compileHistoryFilter(filter));
 }
 
 export function sortRecordsByRecent(records: HistoryRecord[]): HistoryRecord[] {

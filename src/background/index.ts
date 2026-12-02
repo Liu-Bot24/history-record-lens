@@ -1,7 +1,7 @@
 import { buildAiChatRequest, parseAiMatches, rankRecordsByAiMatches, runBatchedAiMatchResult } from "../shared/ai";
-import { deleteHistoryUrls, searchHistory } from "../shared/chrome";
+import { deleteHistoryUrls, searchHistory, searchRuleHistoryUrls } from "../shared/chrome";
 import { cleanupTimeRangeToFilter } from "../shared/cleanupTimeRange";
-import { filterRecordsByRule, newId, ruleMatchesUrl } from "../shared/siteRules";
+import { newId, ruleMatchesUrl } from "../shared/siteRules";
 import {
   appendCleanupLog,
   getCleanupLog,
@@ -164,11 +164,8 @@ async function hasOpenMatchingTab(rule: SiteRule): Promise<boolean> {
 
 async function cleanupRule(rule: SiteRule, trigger: CleanupLogEntry["trigger"]) {
   const settings = await getSettings();
-  const records = filterRecordsByRule(
-    await searchHistory({ text: "", maxResults: 0, ...cleanupTimeRangeToFilter(settings.cleanupTimeRange) }),
-    rule
-  );
-  const deletedCount = await deleteHistoryUrls(records.map((record) => record.url));
+  const urls = await searchRuleHistoryUrls(cleanupTimeRangeToFilter(settings.cleanupTimeRange), rule);
+  const deletedCount = await deleteHistoryUrls(urls);
   await appendCleanupLog({
     id: newId("cleanup"),
     ruleId: rule.id,

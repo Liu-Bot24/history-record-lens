@@ -4,7 +4,7 @@ import {
   ensureHttpUrl,
   extractHost,
   hostAndPath,
-  hostMatchesPattern,
+  matchesNormalizedHost,
   labelFromUrl,
   normalizeComparableUrl
 } from "./url";
@@ -47,30 +47,38 @@ export function createSiteRule(input: Partial<SiteRule> & { homeUrl: string; nam
   };
 }
 
+export function compileRuleMatcher(rule: Pick<SiteRule, "enabled" | "patterns">) {
+  const patterns = rule.enabled ? rule.patterns.map(({ kind, value }) => ({
+    kind, value: normalizePatternValue(kind, value).toLowerCase()
+  })).filter(pattern => pattern.value) : [];
+
+  return (url: string, title = ""): boolean => {
+    let host: string | undefined;
+    let comparable: string | undefined;
+    let text: string | undefined;
+    return patterns.some(({ kind, value }) => {
+      switch (kind) {
+        case "domain":
+          return matchesNormalizedHost(host ??= hostAndPath(url).host, value);
+        case "keyword":
+          return (text ??= `${title} ${url}`.toLowerCase()).includes(value);
+        case "urlPrefix":
+          return (comparable ??= normalizeComparableUrl(url)).startsWith(value);
+        case "urlContains":
+          return (comparable ??= normalizeComparableUrl(url)).includes(value);
+        case "exactUrl":
+          return (comparable ??= normalizeComparableUrl(url)) === value;
+      }
+    });
+  };
+}
+
 export function patternMatchesUrl(pattern: SitePattern, url: string, title = ""): boolean {
-  const { host } = hostAndPath(url);
-  const comparableUrl = normalizeComparableUrl(url);
-  const comparablePattern = normalizePatternValue(pattern.kind, pattern.value).toLowerCase();
-
-  if (!comparablePattern) return false;
-
-  switch (pattern.kind) {
-    case "domain":
-      return hostMatchesPattern(host, comparablePattern);
-    case "urlPrefix":
-      return comparableUrl.startsWith(comparablePattern);
-    case "urlContains":
-      return comparableUrl.includes(comparablePattern);
-    case "exactUrl":
-      return comparableUrl === comparablePattern;
-    case "keyword":
-      return `${title} ${url}`.toLowerCase().includes(comparablePattern.toLowerCase());
-  }
+  return compileRuleMatcher({enabled: true, patterns: [pattern]})(url, title);
 }
 
 export function ruleMatchesUrl(rule: SiteRule, url: string, title = ""): boolean {
-  if (!rule.enabled) return false;
-  return rule.patterns.some((pattern) => patternMatchesUrl(pattern, url, title));
+  return compileRuleMatcher(rule)(url, title);
 }
 
 export function ruleMatchesRecord(rule: SiteRule, record: HistoryRecord): boolean {
@@ -78,7 +86,8 @@ export function ruleMatchesRecord(rule: SiteRule, record: HistoryRecord): boolea
 }
 
 export function filterRecordsByRule(records: HistoryRecord[], rule: SiteRule): HistoryRecord[] {
-  return records.filter((record) => ruleMatchesRecord(rule, record));
+  const matches = compileRuleMatcher(rule);
+  return records.filter(record => matches(record.url, record.title));
 }
 
 export function parseSiteListImport(input: string): SiteRule[] {

@@ -56,8 +56,11 @@ export function extractHost(input: string): string {
 export function hostMatchesPattern(host: string, rawPattern: string): boolean {
   const normalizedHost = normalizeHost(host);
   const patternHost = extractHost(rawPattern);
-  if (!patternHost) return false;
-  return normalizedHost === patternHost || normalizedHost.endsWith(`.${patternHost}`);
+  return matchesNormalizedHost(normalizedHost, patternHost);
+}
+
+export function matchesNormalizedHost(host: string, patternHost: string): boolean {
+  return Boolean(patternHost) && (host === patternHost || host.endsWith(`.${patternHost}`));
 }
 
 export function normalizeComparableUrl(input: string): string {
