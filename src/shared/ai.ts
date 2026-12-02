@@ -152,6 +152,7 @@ export function parseAiMatches(input: unknown): AiMatch[] {
         : [];
 
   return rawMatches
+    .filter((match: unknown) => match !== null && typeof match === "object")
     .map((match: { id?: unknown; confidence?: unknown }) => ({
       id: typeof match.id === "string" ? match.id : "",
       confidence: typeof match.confidence === "number" ? match.confidence : undefined
